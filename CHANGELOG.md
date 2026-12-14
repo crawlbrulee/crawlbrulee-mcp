@@ -6,6 +6,8 @@ this project follows [Semantic Versioning](https://semver.org). while on `0.x`, 
 
 ## unreleased
 
+## 2.1.0 (2026-12-14)
+
 ### added
 
 - **`priority` on `scrape` and `map`.** `normal` (the default) or `high`. when no concurrency slot is free, for example when you run `scrape_async` jobs at your account's maximum concurrency, `normal` fails at once with `concurrency_limit` and `high` waits up to 30 seconds for a free slot, ahead of your waiting background jobs. same price. if no slot frees up in 30 seconds, it fails as `normal` would. the tool sends the field only when you set it. `scrape_async` doesn't take it.

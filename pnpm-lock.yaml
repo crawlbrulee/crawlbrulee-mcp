@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@crawlbrulee/sdk':
-        specifier: ^1.6.0
-        version: 1.6.0
+        specifier: ^1.8.0
+        version: 1.8.0
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.1
         version: 1.32.1(zod@4.6.7)
@@ -45,8 +45,8 @@ importers:
 
 packages:
 
-  '@crawlbrulee/sdk@1.6.0':
-    resolution: {integrity: sha512-4HyL92QcRy0P2LiJbCYV9fivz0vbkOOA8CSWNEB3rB/C2IgpU1dU8YobED82zrxpYpUL4XsInaxoW9Ea4MmvLA==}
+  '@crawlbrulee/sdk@1.8.0':
+    resolution: {integrity: sha512-9kzu7RS9pNlCI03Oj+iYKzWLBnIY1BYgSFyfu5Beyp1ap9LpeyWuMK+ZAOhNDMBGJuedbSQjjn/tHWR/ylZZKw==}
     engines: {node: '>=22'}
 
   '@eslint-community/eslint-utils@4.10.1':
@@ -1513,7 +1513,7 @@ packages:
 
 snapshots:
 
-  '@crawlbrulee/sdk@1.6.0': {}
+  '@crawlbrulee/sdk@1.8.0': {}
 
   '@eslint-community/eslint-utils@4.10.1(eslint@9.39.5)':
     dependencies:
