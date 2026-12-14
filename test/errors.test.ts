@@ -108,3 +108,46 @@ describe('toToolError', () => {
     expect(extractText(toToolError('weird'))).toBe('[internal_error] weird')
   })
 })
+
+describe('toToolError, async failure types and queue_full', () => {
+  it('names a failed job’s failure type after the message', () => {
+    const err = new CrawlbruleeError('The job waited too long to start, so it was not run.', {
+      status: 400,
+      errorName: 'job_failed' as string as ApiErrorName,
+      response: {
+        name: 'job_failed' as string as ApiErrorName,
+        message: 'The job waited too long to start, so it was not run.',
+        details: { error_name: 'job_failed', error: 'queue_timeout' } as never,
+      },
+    })
+    expect(extractText(toToolError(err))).toBe(
+      '[job_failed] The job waited too long to start, so it was not run. (HTTP 400) Failure type: queue_timeout.'
+    )
+  })
+
+  it('keeps queue_full apart from a rate limit, with the limit and what to do', () => {
+    // The sdk turns every 429 into a RateLimitError named too_many_requests; the body keeps the real name.
+    const err = new RateLimitError('Your account has reached its limit.', {
+      status: 429,
+      response: {
+        name: 'queue_full' as string as ApiErrorName,
+        message: 'Your account has reached its limit.',
+        details: { error_name: 'queue_full', max_waiting_jobs: 1500 } as never,
+      },
+    })
+    const text = extractText(toToolError(err))
+    expect(text).toMatch(
+      /^\[queue_full\] Your account has reached its limit\. \(HTTP 429\) Limit: 1500 waiting jobs\. /
+    )
+    expect(text).toContain('Nothing was created or billed')
+    expect(text).not.toContain('too_many_requests')
+  })
+
+  it('still reports a plain rate limit as too_many_requests', () => {
+    const err = new RateLimitError('slow down', {
+      status: 429,
+      response: { name: 'too_many_requests' as ApiErrorName, message: 'slow down' },
+    })
+    expect(extractText(toToolError(err))).toMatch(/^\[too_many_requests\] slow down \(HTTP 429\)/)
+  })
+})

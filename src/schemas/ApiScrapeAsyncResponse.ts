@@ -35,7 +35,13 @@ export const Schema_ApiScrapeStatusResponse = z.looseObject({
     .string()
     .optional()
     .describe(
-      'Error message if the job ended in `failed`. A job whose page the site served, even a 404 page, ends `done`, not `failed`: read `page_status_code` in the `scrape_result`.'
+      'Why the job failed, present only when it ended `failed`: `queue_timeout` (it waited too long to start and was not run; not billed), `insufficient_credits` (the account did not have enough credits left when the job was about to start; not billed) or `scrape_failed` (any other failure). Treat a value you do not know as `scrape_failed`. A job whose page the site served, even a 404 page, ends `done`, not `failed`: read `page_status_code` in the `scrape_result`.'
+    ),
+  error_msg: z
+    .string()
+    .optional()
+    .describe(
+      'What went wrong and what you can do, in words; present only when the job ended `failed`.'
     ),
   response_meta: Schema_ApiResponseMeta.optional().describe(
     'Usage accounting for the finished job. Present only once the job is `done`; ' +

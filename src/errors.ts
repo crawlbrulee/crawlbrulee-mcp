@@ -107,14 +107,46 @@ const ERROR_HINTS: Readonly<Record<string, string>> = {
     'We could not reach the site: it did not answer, took too long, or its certificate was not valid. ' +
     'Retry later or check the URL. Not billed. ' +
     'This is not the same as a page that says "not found": a page the site served comes back as a result, with its status in page_status_code.',
+  queue_full:
+    'Your account already has as many async jobs waiting to start as it may hold. Nothing was created or billed. ' +
+    'Wait for some of them to start (check them with scrape_status), then submit again: retrying at once will not help.',
+}
+
+/**
+ * The one value from an error's `details` that an agent needs and the message may not say:
+ * a failed job's failure type, or the limit behind `queue_full`. Read loosely, because the
+ * sdk's `details` types don't list these shapes yet.
+ */
+function detailsPart(code: string, err: CrawlbruleeError): string {
+  const details = (err.response?.details ?? err.details) as Record<string, unknown> | undefined
+  if (code === 'job_failed' && typeof details?.error === 'string') {
+    return ` Failure type: ${details.error}.`
+  }
+  if (code === 'queue_full' && typeof details?.max_waiting_jobs === 'number') {
+    return ` Limit: ${details.max_waiting_jobs} waiting jobs.`
+  }
+  return ''
+}
+
+/**
+ * The api's own error name. The sdk reports every HTTP 429 as `too_many_requests`, but a
+ * 429 `queue_full` needs a different reaction (wait for jobs to start, not a short backoff),
+ * so the name in the error body wins when there is one.
+ */
+function errorCode(err: CrawlbruleeError): string {
+  const bodyName: unknown = err.response?.name
+  if (typeof bodyName === 'string' && bodyName.length > 0) {
+    return bodyName
+  }
+  return err.errorName ?? 'crawlbrulee_error'
 }
 
 function crawlbruleeErrorResult(err: CrawlbruleeError): ToolErrorResult {
-  const code = err.errorName ?? 'crawlbrulee_error'
+  const code = errorCode(err)
   const httpPart = err.status > 0 ? ` (HTTP ${err.status})` : ''
   const hint = ERROR_HINTS[code]
   const hintPart = hint ? ` ${hint}` : ''
-  return textErrorResult(`[${code}] ${err.message}${httpPart}${hintPart}`)
+  return textErrorResult(`[${code}] ${err.message}${httpPart}${detailsPart(code, err)}${hintPart}`)
 }
 
 function textErrorResult(text: string): ToolErrorResult {

@@ -10,11 +10,13 @@ import type { ApiScrapeStatusResponse, AsyncJobId } from '../schemas/index.js'
 
 const DESCRIPTION = [
   'Look up the current lifecycle status of an async scrape job submitted via `scrape_async`.',
-  'Returns the job state (`pending`, `running`, `done`, `failed`), with an `error` message',
-  'when it failed and a `response_meta.usage` block (total_credit_cost and its parts, billed engine,',
-  'resolved proxy tier) once it is `done`. A job whose page the site served ends `done` even when',
+  'Returns the job state (`pending`, `running`, `done`, `failed`). When it failed, `error` says why',
+  '(`queue_timeout`: it waited too long to start; `insufficient_credits`: the account ran out of',
+  'credits before it started; neither is billed; `scrape_failed`: any other failure) and',
+  '`error_msg` says what to do. Once it is `done` it has a `response_meta.usage` block (total_credit_cost and its parts, billed engine,',
+  'resolved proxy tier). A job whose page the site served ends `done` even when',
   'that page is a 404 or 503 — read `page_status_code` in the result. A job that could not reach',
-  'the site at all ends `failed` (the `error` text is a general message, not the reason) and is not',
+  'the site at all ends `failed` (with `error` `scrape_failed`, not the reason) and is not',
   'billed; retry later or check the url. A job that asked only for a screenshot, a PDF or both',
   'and got no capture also ends `failed` and is not billed; `scrape_result` then names the reason.',
   'Poll this until the status is',

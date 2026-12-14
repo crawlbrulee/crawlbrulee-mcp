@@ -4,6 +4,7 @@ import type { CrawlbruleeClientFactory } from '../client.js'
 import { runTool } from '../errors.js'
 import { Schema_ApiMapRequest } from '../schemas/ApiMapRequest.js'
 import { Schema_ApiMapResult } from '../schemas/ApiMapResponse.js'
+import { PRIORITY_TOOL_TEXT } from '../schemas/ApiRequestPriority.js'
 import type { ApiMapRequest, ApiMapResult } from '../schemas/index.js'
 
 const DESCRIPTION = [
@@ -54,6 +55,7 @@ const DESCRIPTION = [
   'tool can return a `target_unreachable` error (HTTP 502, not billed): retry later or check the URL.',
   'The full walk-through for a very large or deep site:',
   'https://crawlbrulee.com/docs/map/sitemaps#map-a-very-large-or-deep-site-in-several-calls.',
+  PRIORITY_TOOL_TEXT,
 ].join(' ')
 
 export function registerMapTool(server: McpServer, getClient: CrawlbruleeClientFactory): void {

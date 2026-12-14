@@ -2,6 +2,7 @@
 
 import { z } from 'zod'
 import { Schema_ApiProxyType } from './ApiScrapeRequest.js'
+import { Schema_ApiMapPriority } from './ApiRequestPriority.js'
 
 export const Schema_ApiMapLocation = z
   .object({
@@ -161,6 +162,7 @@ export const Schema_ApiMapRequest = z.object({
     .describe(
       'Keeps the result out of the shared cache; anything stored to deliver it is kept for 24 hours, then deleted. Adds 1 credit. Must be enabled for your organization. See https://crawlbrulee.com/docs/zero-data-retention.'
     ),
+  priority: Schema_ApiMapPriority,
 })
 
 export type ApiMapRequest = z.infer<typeof Schema_ApiMapRequest>

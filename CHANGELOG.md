@@ -4,6 +4,19 @@ all notable changes to `@crawlbrulee/mcp` are documented here.
 
 this project follows [Semantic Versioning](https://semver.org). while on `0.x`, minor versions may include breaking changes.
 
+## unreleased
+
+### added
+
+- **`priority` on `scrape` and `map`.** `normal` (the default) or `high`. when no concurrency slot is free, for example when you run `scrape_async` jobs at your account's maximum concurrency, `normal` fails at once with `concurrency_limit` and `high` waits up to 30 seconds for a free slot, ahead of your waiting background jobs. same price. if no slot frees up in 30 seconds, it fails as `normal` would. the tool sends the field only when you set it. `scrape_async` doesn't take it.
+- **why a job failed.** `scrape_status` describes `error` as the failure type, `queue_timeout`, `insufficient_credits` or `scrape_failed`, and carries the new `error_msg`, what went wrong and what to do. treat a type you don't know as `scrape_failed`.
+- **`job_failed` names the failure type** at the end of its text (`Failure type: queue_timeout`).
+- **`queue_full` on `scrape_async`.** the account already has as many jobs waiting to start as it may hold. nothing was created or billed. the error text adds the limit and says to wait for jobs to start, then submit again.
+
+### changed
+
+- **breaking for code that shows `error` to a person:** `error` on `scrape_status` is now a short type such as `scrape_failed`, and the sentence is in `error_msg`. show `error_msg`, branch on `error`.
+
 ## 2.0.0 (2026-11-25)
 
 ### added

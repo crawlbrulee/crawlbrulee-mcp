@@ -5,6 +5,7 @@ import type { CrawlbruleeClientFactory } from '../client.js'
 import { runTool } from '../errors.js'
 import { Schema_ApiScrapeRequest } from '../schemas/ApiScrapeRequest.js'
 import { HEADERS_AND_COOKIES_TOOL_TEXT } from '../schemas/ScrapeCustomHeadersSchemas.js'
+import { PRIORITY_TOOL_TEXT } from '../schemas/ApiRequestPriority.js'
 import { Schema_ApiScrapeSuccessResponse } from '../schemas/ApiScrapeResponse.js'
 import type { ApiScrapeRequest, ApiScrapeSuccessResponse } from '../schemas/index.js'
 
@@ -64,6 +65,7 @@ const DESCRIPTION = [
   'more pages. `custom_user_agent` means the request set its own `User-Agent` header; this',
   'can lower the success rate. `actions_incomplete` means an action failed or never ran.',
   HEADERS_AND_COOKIES_TOOL_TEXT,
+  PRIORITY_TOOL_TEXT,
 ].join(' ')
 
 export function registerScrapeTool(server: McpServer, getClient: CrawlbruleeClientFactory): void {

@@ -3,6 +3,7 @@
 // The async submit body is the synchronous scrape request plus an optional
 // per-job completion webhook. The webhook is ASYNC-ONLY: the synchronous
 // `scrape` endpoint's response IS the notification, so it rejects this field.
+// It has no `priority`: the api refuses it on async jobs, which wait their turn.
 
 import { z } from 'zod'
 import { Schema_ApiScrapeRequest } from './ApiScrapeRequest.js'
@@ -31,11 +32,13 @@ export const Schema_AsyncScrapeWebhook = z
   .strict()
   .describe('Optional per-job completion webhook delivered when this async job finishes')
 
-export const Schema_ApiScrapeAsyncRequest = Schema_ApiScrapeRequest.extend({
-  webhook: Schema_AsyncScrapeWebhook.optional().describe(
-    'Completion webhook delivered when this async job finishes. Async-only: the ' +
-      'synchronous `scrape` tool does not accept it.'
-  ),
-})
+export const Schema_ApiScrapeAsyncRequest = Schema_ApiScrapeRequest.omit({ priority: true }).extend(
+  {
+    webhook: Schema_AsyncScrapeWebhook.optional().describe(
+      'Completion webhook delivered when this async job finishes. Async-only: the ' +
+        'synchronous `scrape` tool does not accept it.'
+    ),
+  }
+)
 
 export type ApiScrapeAsyncRequest = z.infer<typeof Schema_ApiScrapeAsyncRequest>

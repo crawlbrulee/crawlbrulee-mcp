@@ -95,6 +95,8 @@ html, raw html, links, images, screenshot, pdf, page metadata).
 
 `zero_data_retention` (boolean, default `false`) keeps the result out of the shared cache; anything stored to deliver it is kept for 24 hours, then deleted. it adds 1 credit and must be enabled for your organization. `scrape_async` takes it too. see [zero data retention](https://crawlbrulee.com/docs/zero-data-retention).
 
+`priority` (`normal` or `high`, default `normal`) matters only when no concurrency slot is free, for example when you run `scrape_async` jobs at your account's maximum concurrency. `normal` then fails at once with `concurrency_limit`. `high` waits up to 30 seconds for a free slot, ahead of your waiting background jobs, so an agent can still get a page during a big batch. same price. if no slot frees up in 30 seconds, it fails as `normal` would. `scrape_async` doesn't take it: a background job waits its turn. see [priority](https://crawlbrulee.com/docs/rate-limits#priority).
+
 **named values with `extract.elements`.** to pull a few values from a page — prices, titles, links — give each one a name and a CSS selector, instead of reading the whole markdown. they come back in `elements` under the same names. `all: true` returns every match as a list, and `fields` reads named values inside each match (`:scope` reads the match itself). markdown and metadata stay on unless you turn them off, as the example does. it costs no extra credits. `scrape_async` takes it too.
 
 ```jsonc
@@ -231,7 +233,9 @@ every input field, its default, and its constraints are documented under the [sc
 
 submit a scrape job to run **asynchronously** and get back a `job_id` immediately, instead of holding the connection open. use this for long-running scrapes (heavy js rendering, full-page screenshots of long pages); for a quick one-shot fetch prefer the synchronous `scrape` tool. then poll `scrape_status` until the job is `done` and fetch the page with `scrape_result`.
 
-takes the same input as `scrape` plus an optional per-job completion `webhook`:
+if your account already has as many jobs waiting to start as it may hold, the call fails with `queue_full` (HTTP 429): nothing was created or billed. wait for some jobs to start, then submit again.
+
+takes the same input as `scrape`, except `priority`, plus an optional per-job completion `webhook`:
 
 ```jsonc
 {
@@ -256,7 +260,15 @@ the job lifecycle is documented under [async scrape](https://crawlbrulee.com/doc
 
 ### `scrape_status`
 
-look up the current lifecycle status of an async job: `pending`, `running`, `done`, or `failed` (with an `error` message when failed). once the job is `done` the response also carries a `response_meta.usage` block (`total_credit_cost` and its parts, billed `engine`, resolved `proxy` tier). a cache hit is represented by `engine: "cache"`. a job whose page the site served ends `done` even when that page is a 404 — read `page_status_code` in the result. a job that asked only for a screenshot, a pdf or both and got none ends `failed`, not billed; `scrape_result` names the reason. poll until `done`, then call `scrape_result`.
+look up the current lifecycle status of an async job: `pending`, `running`, `done`, or `failed`. when it failed, `error` says why and `error_msg` says what to do, in words:
+
+| `error`                | meaning                                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `queue_timeout`        | the job waited too long to start, so it was not run. not billed. submit it again when fewer jobs are waiting. |
+| `insufficient_credits` | your account didn't have enough credits left when the job was about to start, so it was not run. not billed.  |
+| `scrape_failed`        | any other failure.                                                                                            |
+
+more values may come later: treat one you don't know as `scrape_failed`. once the job is `done` the response also carries a `response_meta.usage` block (`total_credit_cost` and its parts, billed `engine`, resolved `proxy` tier). a cache hit is represented by `engine: "cache"`. a job whose page the site served ends `done` even when that page is a 404 — read `page_status_code` in the result. a job that asked only for a screenshot, a pdf or both and got none ends `failed`, not billed; `scrape_result` names the reason. poll until `done`, then call `scrape_result`.
 
 ```jsonc
 { "job_id": "..." }
@@ -264,7 +276,7 @@ look up the current lifecycle status of an async job: `pending`, `running`, `don
 
 ### `scrape_result`
 
-fetch the extracted content of a completed async job — the same result shape as the synchronous `scrape` tool (including `page_status_code`, `metadata`, `elements` and `response_meta.usage`). errors if the job is still `pending`/`running`, so check `scrape_status` first. a `failed` job returns `job_failed`, or `unsupported_screenshot_output` / `unsupported_pdf_output` for a capture-only job on a content type that can't be captured.
+fetch the extracted content of a completed async job — the same result shape as the synchronous `scrape` tool (including `page_status_code`, `metadata`, `elements` and `response_meta.usage`). errors if the job is still `pending`/`running`, so check `scrape_status` first. a `failed` job returns `job_failed` (its text ends with `Failure type: <error>`, the same value as `error` in `scrape_status`), or `unsupported_screenshot_output` / `unsupported_pdf_output` for a capture-only job on a content type that can't be captured.
 
 ```jsonc
 { "job_id": "..." }
@@ -276,15 +288,16 @@ build (or fetch a cached) link map of a website from its sitemaps, plus the link
 
 a plain map (`{ "url": "https://example.com" }`) returns pages. it reads the site's top sitemap files and two levels of nested ones, and adds the links on the home page.
 
-| field            | values                          | default | what it does                                                                                                                                                                        |
-| ---------------- | ------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sitemap_url`    | a full http or https address    | none    | start from this sitemap file. it must be on the same site as `url`, or on a host the site's robots.txt names, such as a CDN. left out: start from the site's own top sitemap files. |
-| `depth`          | `0` to `3`                      | `3`     | how many levels of nested sitemaps to follow (see below).                                                                                                                           |
-| `entries`        | `pages` \| `sitemaps` \| `all`  | `pages` | what to return: page addresses, sitemap files (`sitemap` or `sitemap_index`), or both.                                                                                              |
-| `modified_since` | a date, or ISO 8601 with a zone | none    | only entries whose `lastmod` is at or after it (see below).                                                                                                                         |
-| `max_results`    | `1` to `100000`                 | `5000`  | the most entries the map finds, counting only the kind in `entries`. a discovery budget, not a trim at the end (see below).                                                         |
-| `limit`          | `1` to `10000`                  | `5000`  | links per page of the answer. it only pages the answer.                                                                                                                             |
-| `sitemap_only`   | `true` \| `false`               | `false` | use the sitemaps only: leave out the links found on the home page.                                                                                                                  |
+| field            | values                          | default  | what it does                                                                                                                                                                                                      |
+| ---------------- | ------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sitemap_url`    | a full http or https address    | none     | start from this sitemap file. it must be on the same site as `url`, or on a host the site's robots.txt names, such as a CDN. left out: start from the site's own top sitemap files.                               |
+| `depth`          | `0` to `3`                      | `3`      | how many levels of nested sitemaps to follow (see below).                                                                                                                                                         |
+| `entries`        | `pages` \| `sitemaps` \| `all`  | `pages`  | what to return: page addresses, sitemap files (`sitemap` or `sitemap_index`), or both.                                                                                                                            |
+| `modified_since` | a date, or ISO 8601 with a zone | none     | only entries whose `lastmod` is at or after it (see below).                                                                                                                                                       |
+| `max_results`    | `1` to `100000`                 | `5000`   | the most entries the map finds, counting only the kind in `entries`. a discovery budget, not a trim at the end (see below).                                                                                       |
+| `limit`          | `1` to `10000`                  | `5000`   | links per page of the answer. it only pages the answer.                                                                                                                                                           |
+| `sitemap_only`   | `true` \| `false`               | `false`  | use the sitemaps only: leave out the links found on the home page.                                                                                                                                                |
+| `priority`       | `normal` \| `high`              | `normal` | what to do when every concurrency slot of your plan is in use: `normal` fails at once with `concurrency_limit`, `high` waits up to 30 seconds for a free slot, ahead of your waiting background jobs. same price. |
 
 `max_results` stops discovery as soon as that many entries of the asked kind are found, so a smaller value is a faster, lighter map. a map stopped that way returns exactly that many links with `response_capped: false`. the signal that the site has more is `truncation.discovery_cap_reason`.
 
@@ -367,35 +380,36 @@ every tool returns an mcp error result (`isError: true`) when the api call fails
 [<errorName>] <message> (HTTP <status>)
 ```
 
-a few codes add a short next step after that, e.g. `target_unreachable` and `zero_data_retention_not_enabled`. branch on the `errorName` code, not on the rest of the text.
+a few codes add a short next step after that, e.g. `target_unreachable`, `zero_data_retention_not_enabled` and `queue_full`. `job_failed` adds the failure type (`Failure type: queue_timeout`) and `queue_full` the limit (`Limit: 1500 waiting jobs`). branch on the `errorName` code, not on the rest of the text.
 
 agents can branch on the `errorName` code. the set comes from the sdk's `ApiErrorName` union plus two synthetic codes added by this mcp (`missing_api_key`, `internal_error`):
 
-| code                              | meaning                                                                                        |
-| --------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `missing_api_key`                 | `CRAWLBRULEE_API_KEY` is not set in the mcp host's env. the message says how to get a key.     |
-| `invalid_credentials`             | the api rejected the key: expired, revoked or mistyped. the message says how to get a new one. |
-| `service_unavailable`             | temporary backend failure (HTTP 503). your key is fine — retry with backoff.                   |
-| `too_many_requests`               | rate limit hit — back off and retry.                                                           |
-| `usage_allocation_error`          | plan credit / concurrency cap exceeded. show `usage` to user.                                  |
-| `validation_error`                | input failed server validation.                                                                |
-| `invalid_url`                     | target url was rejected before fetching.                                                       |
-| `blocked_url`                     | target url is on the blocklist.                                                                |
-| `antibot_blocked`                 | origin's anti-bot defenses blocked the fetch.                                                  |
-| `too_many_redirects`              | origin redirected the fetch in a loop (HTTP 422). the target's doing — don't retry blindly.    |
-| `page_too_large`                  | the page's html was too large to process (HTTP 422). terminal — never retry it.                |
-| `target_unreachable`              | we could not reach the site at all (HTTP 502). not billed. retry later or check the url.       |
-| `zero_data_retention_not_enabled` | `zero_data_retention` is not enabled for your organization (HTTP 403). not billed.             |
-| `scrape_error`                    | the scrape could not be completed. a page the site served, even a 404, is never this error.    |
-| `unsupported_screenshot_output`   | screenshot-only request on a content type that can't be screenshotted (HTTP 422). not billed.  |
-| `unsupported_pdf_output`          | pdf-only request on a content type that can't be made into a pdf (HTTP 422). not billed.       |
-| `job_failed`                      | the async job ended `failed`, so it has no result (`scrape_result`, HTTP 400).                 |
-| `not_found`                       | async job ID unknown, or submitted more than 24 hours ago (`scrape_status` / `scrape_result`). |
-| `request_timeout`                 | network / read timeout. safe to retry.                                                         |
-| `client_closed_request`           | caller cancelled before completion.                                                            |
-| `internal_server_error`           | unhandled server-side failure.                                                                 |
-| `crawlbrulee_error`               | sdk error without a typed name.                                                                |
-| `internal_error`                  | bug in this mcp — please open an issue.                                                        |
+| code                              | meaning                                                                                                                                                                          |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `missing_api_key`                 | `CRAWLBRULEE_API_KEY` is not set in the mcp host's env. the message says how to get a key.                                                                                       |
+| `invalid_credentials`             | the api rejected the key: expired, revoked or mistyped. the message says how to get a new one.                                                                                   |
+| `service_unavailable`             | temporary backend failure (HTTP 503). your key is fine — retry with backoff.                                                                                                     |
+| `too_many_requests`               | rate limit hit — back off and retry.                                                                                                                                             |
+| `usage_allocation_error`          | plan credit / concurrency cap exceeded. show `usage` to user.                                                                                                                    |
+| `validation_error`                | input failed server validation.                                                                                                                                                  |
+| `invalid_url`                     | target url was rejected before fetching.                                                                                                                                         |
+| `blocked_url`                     | target url is on the blocklist.                                                                                                                                                  |
+| `antibot_blocked`                 | origin's anti-bot defenses blocked the fetch.                                                                                                                                    |
+| `too_many_redirects`              | origin redirected the fetch in a loop (HTTP 422). the target's doing — don't retry blindly.                                                                                      |
+| `page_too_large`                  | the page's html was too large to process (HTTP 422). terminal — never retry it.                                                                                                  |
+| `target_unreachable`              | we could not reach the site at all (HTTP 502). not billed. retry later or check the url.                                                                                         |
+| `zero_data_retention_not_enabled` | `zero_data_retention` is not enabled for your organization (HTTP 403). not billed.                                                                                               |
+| `scrape_error`                    | the scrape could not be completed. a page the site served, even a 404, is never this error.                                                                                      |
+| `unsupported_screenshot_output`   | screenshot-only request on a content type that can't be screenshotted (HTTP 422). not billed.                                                                                    |
+| `unsupported_pdf_output`          | pdf-only request on a content type that can't be made into a pdf (HTTP 422). not billed.                                                                                         |
+| `job_failed`                      | the async job ended `failed`, so it has no result (`scrape_result`, HTTP 400).                                                                                                   |
+| `queue_full`                      | `scrape_async` only: your account already has as many jobs waiting to start as it may hold (HTTP 429). nothing was created or billed. wait for some to start, then submit again. |
+| `not_found`                       | async job ID unknown, or submitted more than 24 hours ago (`scrape_status` / `scrape_result`).                                                                                   |
+| `request_timeout`                 | network / read timeout. safe to retry.                                                                                                                                           |
+| `client_closed_request`           | caller cancelled before completion.                                                                                                                                              |
+| `internal_server_error`           | unhandled server-side failure.                                                                                                                                                   |
+| `crawlbrulee_error`               | sdk error without a typed name.                                                                                                                                                  |
+| `internal_error`                  | bug in this mcp — please open an issue.                                                                                                                                          |
 
 the api docs carry the canonical [error reference](https://crawlbrulee.com/docs/errors) — every error name, what causes it, and how to recover.
 

@@ -14,6 +14,8 @@ const DESCRIPTION = [
   '(heavy JS rendering, full-page screenshots of long pages) — for a quick one-shot',
   'fetch prefer the synchronous `scrape` tool, which blocks and returns the page directly.',
   'Poll the job with `scrape_status` and fetch the page with `scrape_result` once done.',
+  'A `queue_full` error means the account already has as many jobs waiting to start as it can',
+  'hold: nothing was started or billed; wait for some jobs to start, then submit again.',
   'Takes `extract.elements` like `scrape` (named values by CSS selector, no extra credits); the',
   'result carries them in `elements`. Rules: https://crawlbrulee.com/docs/scrape/targeted-extraction.',
   'Takes `extract.pdf` (save the page as a PDF) and `extract.screenshot.color_scheme` like `scrape`.',
@@ -25,6 +27,7 @@ const DESCRIPTION = [
   '(under `data.metadata`, alongside `data.page_status_code` (on success) and `data.response_meta.usage`).',
   'Set `zero_data_retention: true` to keep the result out of the shared cache; anything stored to deliver it is kept for 24 hours, then deleted. It adds 1 credit and must be enabled for the organization (else a `zero_data_retention_not_enabled` error, not billed). See https://crawlbrulee.com/docs/zero-data-retention.',
   HEADERS_AND_COOKIES_TOOL_TEXT,
+  'It takes every field of `scrape` except `priority`: a background job waits its turn.',
 ].join(' ')
 
 export function registerScrapeAsyncTool(

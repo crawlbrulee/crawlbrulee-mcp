@@ -18,6 +18,7 @@ import {
 } from './ScrapeCustomHeadersSchemas.js'
 import { ELEMENTS_DOCS_URL, Schema_ScrapeElements } from './ScrapeElementsSchemas.js'
 import { Schema_ApiScrapePdf } from './ScrapePdfSchemas.js'
+import { Schema_ApiScrapePriority } from './ApiRequestPriority.js'
 import {
   Schema_ApiScrapeScreenshotType,
   Schema_ScrapeScreenshotAfterAction,
@@ -266,6 +267,7 @@ export const Schema_ApiScrapeRequest = z
         `never reads from or writes to the cache. ${HEADERS_AND_COOKIES_CHAT_NOTE} ` +
         `See ${HEADERS_AND_COOKIES_DOCS_URL}.`
     ),
+    priority: Schema_ApiScrapePriority,
   })
   .strict()
 
