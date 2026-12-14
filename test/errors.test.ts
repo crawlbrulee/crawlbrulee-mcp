@@ -143,6 +143,14 @@ describe('toToolError, async failure types and queue_full', () => {
     expect(text).not.toContain('too_many_requests')
   })
 
+  it('keeps the sdk code for a 429 name this server has no hint for', () => {
+    const err = new RateLimitError('slow down', {
+      status: 429,
+      response: { name: 'a_new_limit' as string as ApiErrorName, message: 'slow down' },
+    })
+    expect(extractText(toToolError(err))).toMatch(/^\[too_many_requests\] slow down \(HTTP 429\)/)
+  })
+
   it('still reports a plain rate limit as too_many_requests', () => {
     const err = new RateLimitError('slow down', {
       status: 429,

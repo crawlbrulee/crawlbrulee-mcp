@@ -135,7 +135,10 @@ function detailsPart(code: string, err: CrawlbruleeError): string {
  */
 function errorCode(err: CrawlbruleeError): string {
   const bodyName: unknown = err.response?.name
-  if (typeof bodyName === 'string' && bodyName.length > 0) {
+  // Use the body's name only when this server knows what to say about it. A name it doesn't
+  // know yet keeps the sdk's code (for a 429, `too_many_requests`), so the agent still gets
+  // the back-off hint.
+  if (typeof bodyName === 'string' && ERROR_HINTS[bodyName] !== undefined) {
     return bodyName
   }
   return err.errorName ?? 'crawlbrulee_error'

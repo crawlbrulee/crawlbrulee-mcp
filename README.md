@@ -377,12 +377,12 @@ returns the organization name, token name, and truncated token preview for the c
 every tool returns an mcp error result (`isError: true`) when the api call fails. the error text follows a stable format:
 
 ```
-[<errorName>] <message> (HTTP <status>)
+[<code>] <message> (HTTP <status>)
 ```
 
-a few codes add a short next step after that, e.g. `target_unreachable`, `zero_data_retention_not_enabled` and `queue_full`. `job_failed` adds the failure type (`Failure type: queue_timeout`) and `queue_full` the limit (`Limit: 1500 waiting jobs`). branch on the `errorName` code, not on the rest of the text.
+a few codes add a short next step after that, e.g. `target_unreachable`, `zero_data_retention_not_enabled` and `queue_full`. `job_failed` adds the failure type (`Failure type: queue_timeout`) and `queue_full` the limit (`Limit: 1500 waiting jobs`). branch on the code in brackets, not on the rest of the text.
 
-agents can branch on the `errorName` code. the set comes from the sdk's `ApiErrorName` union plus two synthetic codes added by this mcp (`missing_api_key`, `internal_error`):
+agents can branch on the code in brackets. the set comes from the sdk's `ApiErrorName` union plus two synthetic codes added by this mcp (`missing_api_key`, `internal_error`):
 
 | code                              | meaning                                                                                                                                                                          |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

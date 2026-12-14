@@ -15,7 +15,7 @@ this project follows [Semantic Versioning](https://semver.org). while on `0.x`, 
 
 ### changed
 
-- **breaking for code that shows `error` to a person:** `error` on `scrape_status` is now a short type such as `scrape_failed`, and the sentence is in `error_msg`. show `error_msg`, branch on `error`.
+- **for code that shows `error` to a person:** `error` on `scrape_status` is now a short type such as `scrape_failed`, and the sentence is in `error_msg`. show `error_msg`, branch on `error`.
 
 ## 2.0.0 (2026-11-25)
 
