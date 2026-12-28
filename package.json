@@ -74,7 +74,7 @@
     "prettier": "^3.4.0",
     "tsdown": "^0.22.11",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.64.0",
-    "vitest": "^4.1.11"
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^4.1.12"
   }
 }
